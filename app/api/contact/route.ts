@@ -97,13 +97,18 @@ export async function POST(request: Request) {
 
         for (const recipient of emailRecipients) {
           try {
-            await resend.emails.send({
-              from: 'onboarding@resend.dev',
+            // Resend does not throw on API errors; it returns { data, error }.
+            const { data: sent, error: sendError } = await resend.emails.send({
+              from: process.env.EMAIL_FROM || 'onboarding@resend.dev',
               to: recipient,
+              replyTo: email,
               subject: `New Contact Form: ${subject || 'General Inquiry'} from ${name}`,
               html: htmlBody,
             });
-            console.log(`Email sent to ${recipient}`);
+            if (sendError) {
+              throw new Error(`Resend error: ${JSON.stringify(sendError)}`);
+            }
+            console.log(`Email sent to ${recipient} (id: ${sent?.id})`);
           } catch (emailError) {
             console.error(`Failed to send email to ${recipient}:`, emailError);
           }
